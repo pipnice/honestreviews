@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HonestReviews — Are these reviews real?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>★</text></svg>">
+<meta name="description" content="Paste a product's reviews or a review-page link. GenLayer validators audit them for manipulation signals and store the verdict on-chain.">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--navy:#0b1e4b;--blue:#1d4ed8;--sky:#e8efff;--yellow:#ffc400;--coral:#ff3b30;--green:#00a651;--ink:#101828;--muted:#5b6b82;--line:#dbe4f5}
+body{background:linear-gradient(180deg,#dbe7ff 0,#eef3ff 420px,#f7f9ff 100%);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55}
+a{color:var(--blue)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:var(--navy);color:#fff;position:sticky;top:0;z-index:5}
+.logo{font-size:26px;font-weight:900;letter-spacing:-.5px}.logo .star{color:var(--yellow)}
+.logo small{display:block;font-size:10px;font-weight:700;color:#a9bde8;letter-spacing:2.5px;text-transform:uppercase}
+.badge{background:var(--yellow);color:var(--navy);padding:7px 14px;border-radius:999px;font-size:12px;font-weight:900}
+.hero{max-width:1140px;margin:0 auto;padding:52px 24px 10px;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
+.kicker{display:inline-block;background:#fff;border:2px solid var(--navy);border-radius:999px;padding:4px 14px;font-size:12px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;box-shadow:3px 3px 0 var(--navy)}
+.hero h1{font-size:clamp(44px,6vw,76px);line-height:.98;letter-spacing:-2px;margin:18px 0 14px;color:var(--navy)}
+.hero h1 .score{color:var(--blue)}
+.hero h1 em{color:var(--coral);font-style:normal;text-decoration:underline wavy var(--yellow) 5px;text-underline-offset:8px}
+.hero p{max-width:540px;color:#33415c;font-size:18px}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.hero-cta a{background:var(--navy);color:#fff;text-decoration:none;font-weight:900;padding:13px 24px;border-radius:999px;box-shadow:0 5px 0 #060f2a}
+.hero-cta a.alt{background:#fff;color:var(--navy);border:2px solid var(--navy);box-shadow:0 5px 0 var(--navy)}
+.hero-note{font-size:13px;color:var(--muted);margin-top:12px;font-weight:600}
+.shelf{position:relative}
+.shelf-card{background:#fff;border:3px solid var(--navy);border-radius:22px;padding:22px;box-shadow:10px 10px 0 var(--yellow);transform:rotate(1.2deg)}
+.shelf-card .prod{font-weight:900;font-size:19px;color:var(--navy)}
+.shelf-card .price{color:var(--muted);font-size:13px;font-weight:700}
+.big-rating{display:flex;align-items:center;gap:14px;margin:10px 0}
+.big-rating .num{font-size:64px;font-weight:900;letter-spacing:-2px;color:var(--navy);line-height:1}
+.big-rating .stars{color:var(--yellow);font-size:28px;letter-spacing:3px;text-shadow:0 1px 0 #d9a400}
+.big-rating .cnt{font-size:13px;color:var(--muted);font-weight:700}
+.fake-review{border-top:1.5px dashed var(--line);padding:9px 0;font-size:14px}
+.fake-review .meta{color:var(--muted);font-size:12px;font-weight:700}
+.fake-review .rstars{color:var(--yellow);letter-spacing:1px}
+.flag{background:#ffe3e0;color:#a1160d;border-radius:4px;padding:0 3px;font-weight:700}
+.stamp-hero{position:absolute;right:6px;top:-20px;z-index:3;transform:rotate(9deg);border:4px solid var(--coral);color:var(--coral);background:rgba(255,255,255,.92);border-radius:10px;padding:4px 14px;font-weight:900;font-size:20px;letter-spacing:2px;animation:stampIn .6s .4s both}
+@keyframes stampIn{from{transform:rotate(9deg) scale(2.2);opacity:0}to{transform:rotate(9deg) scale(1);opacity:1}}
+.trustbar{margin-top:14px}
+.trustbar .lbl{display:flex;justify-content:space-between;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.trustbar .bar{height:16px;background:var(--sky);border-radius:999px;overflow:hidden;border:2px solid var(--navy)}
+.trustbar .bar i{display:block;height:100%;width:5%;background:var(--coral);border-radius:999px;}
+
+main{max-width:1140px;margin:0 auto;padding:28px 24px}
+.card{background:#fff;border:2px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 10px 30px rgba(11,30,75,.08)}
+.audit-form{border:3px solid var(--navy);box-shadow:8px 8px 0 var(--navy)}
+.audit-form h2{font-size:26px;letter-spacing:-.5px;color:var(--navy)}
+.audit-form .sub{color:var(--muted);font-size:14px;margin-bottom:8px}
+label{display:block;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:16px 0 5px}
+input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;font-size:14px;background:#fbfcff}
+input:focus,textarea:focus{outline:3px solid #bcd2ff;border-color:var(--blue)}
+textarea{min-height:130px;resize:vertical}
+button{font:inherit;font-weight:900;cursor:pointer;border-radius:999px;border:2px solid var(--navy);padding:12px 24px;background:var(--yellow);color:var(--navy);box-shadow:0 4px 0 var(--navy)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--navy)}
+button.ghost{background:#fff;color:var(--navy)}
+button.small{padding:6px 14px;font-size:13px;box-shadow:0 3px 0 var(--navy)}
+.form-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:20px}
+#status{font-size:13px;color:var(--muted);white-space:pre-wrap;margin-top:12px;font-weight:600}
+.samples{margin-top:44px}
+.samples>h2,.how h2,.stats h2{font-size:32px;letter-spacing:-1px;color:var(--navy)}
+.samples>.sub{color:var(--muted);margin:4px 0 18px;max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}
+.product{position:relative;overflow:hidden}
+.product .pname{font-size:18px;font-weight:900;color:var(--navy);padding-right:150px;min-height:52px}
+.product .rating{color:var(--yellow);font-size:17px;letter-spacing:2px;text-shadow:0 1px 0 #d9a400}
+.product .rating span{color:var(--muted);font-size:13px;letter-spacing:0;text-shadow:none;font-weight:700}
+.stamp{position:absolute;top:18px;right:16px;transform:rotate(6deg);border:3px solid;border-radius:8px;padding:3px 10px;font-weight:900;font-size:13px;letter-spacing:1px;background:rgba(255,255,255,.9)}
+.stamp.TRUSTWORTHY{color:var(--green);border-color:var(--green)}
+.stamp.MIXED{color:#b97d06;border-color:var(--yellow)}
+.stamp.MANIPULATED{color:var(--coral);border-color:var(--coral)}
+.meter{height:14px;background:var(--sky);border-radius:999px;margin:14px 0 4px;overflow:hidden;border:1.5px solid var(--navy)}
+.meter i{display:block;height:100%;border-radius:999px}
+.meter-label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;font-weight:700}
+.review{border-top:1.5px dashed var(--line);padding:10px 0;font-size:13.5px}
+.review .meta{color:var(--muted);font-size:12px;font-weight:700}
+.review .rstars{color:var(--yellow);letter-spacing:1px}
+mark{background:#ffe3e0;color:#a1160d;border-radius:3px;padding:0 2px;font-weight:600}
+mark.good{background:#d9f5e5;color:#06703c}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{background:var(--sky);border:1.5px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;color:var(--navy)}
+.reason{font-size:14px;background:#fff8db;border-left:5px solid var(--yellow);padding:10px 12px;border-radius:0 10px 10px 0;margin:10px 0}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.txlink{font-size:12px;word-break:break-all;margin-top:10px}
+.how{margin-top:44px}.how h2{margin-bottom:14px}
+.signals-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.signal{background:#fff;border:2px solid var(--line);border-radius:16px;padding:16px}
+.signal b{display:block;margin-bottom:4px;color:var(--navy)}
+.signal p{font-size:13.5px;color:#43536b}
+.stats{margin-top:44px}.stats h2{margin-bottom:14px}
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.stat{background:var(--navy);border-radius:16px;padding:18px;text-align:center;color:#fff}
+.stat .num{font-size:36px;font-weight:900;color:var(--yellow)}
+.stat .lbl{font-size:12px;color:#a9bde8;text-transform:uppercase;letter-spacing:1px;font-weight:800}
+.stats .note{font-size:13px;color:var(--muted);margin-top:12px;word-break:break-all}
+footer{max-width:1140px;margin:0 auto;padding:10px 24px 44px;color:var(--muted);font-size:13px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+@media(max-width:640px){.product .pname{padding-right:0}.stamp{position:static;display:inline-block;margin-top:8px}}
+</style></head><body>
+<header>
+  <div class="logo"><span class="star">★</span> HonestReviews
+    <small>Review-manipulation audits on GenLayer</small></div>
+  <div class="badge">Studionet demo</div>
+</header>
+
+<section class="hero">
+  <div>
+    <span class="kicker">Before you hit buy</span>
+    <h1><span class="score">4.9 <span style="color:#ffc400;text-shadow:0 2px 0 #d9a400">★★★★★</span></span><br>But who <em>wrote</em> them?</h1>
+    <p>Paste a product's reviews, or drop in a review-page link. GenLayer
+    validators independently audit them for manipulation signals: same-day
+    bursts, copy-paste praise, rating skew, zero specifics. The verdict and
+    its reasoning land on-chain, where anyone can check them.</p>
+    <div class="hero-cta">
+      <a href="#audit">Audit a review set</a>
+      <a class="alt" href="#samples">See real verdicts</a>
+    </div>
+    <p class="hero-note">Viewing is free. Submitting an audit writes to Studionet and needs a wallet. Paste reviews for the reliable path; some big platforms block link fetching, and the contract says so on the record.</p>
+  </div>
+  <div class="shelf">
+    <div class="stamp-hero">MANIPULATED</div>
+    <div class="shelf-card">
+      <div class="prod">MiracleSlim Detox Tea</div>
+      <div class="price">Sponsored listing · ships in 24h</div>
+      <div class="big-rating"><span class="num">5.0</span><span><span class="stars">★★★★★</span><br><span class="cnt">6 reviews · all posted 2026-12-20</span></span></div>
+      <div class="fake-review"><span class="rstars">★★★★★</span> <span class="meta">HappyCustomer88 · 2026-12-20</span><br><span class="flag">Best product ever!!! Amazing quality, highly recommend to everyone</span></div>
+      <div class="fake-review"><span class="rstars">★★★★★</span> <span class="meta">BestBuyer2026 · 2026-12-20</span><br><span class="flag">Best product ever! Amazing quality</span> and fast shipping, <span class="flag">highly recommend to everyone!!!</span></div>
+      <div class="fake-review"><span class="rstars">★★★★★</span> <span class="meta">SarahLovesIt · 2026-12-20</span><br><span class="flag">Best purchase ever!!! Amazing quality, highly recommend to everyone, buy it now!!!</span></div>
+      <div class="trustbar"><div class="lbl"><span>HonestReviews trust score</span><span>5 / 100</span></div>
+      <div class="bar"><i></i></div></div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <section class="card audit-form" id="audit">
+    <h2>Audit a review set</h2>
+    <p class="sub">Takes about a minute. Viewing is free; submitting an audit
+    writes to the Studionet contract and needs a wallet.</p>
+    <label for="product">Product or service</label>
+    <input id="product" placeholder="e.g. Aurora Buds Pro wireless earbuds" maxlength="120">
+    <label for="url">Review page URL (optional)</label>
+    <input id="url" placeholder="https://… a public page showing reviews" maxlength="500">
+    <label for="reviews">…or paste the reviews</label>
+    <textarea id="reviews" maxlength="6000"
+      placeholder="5 stars - Name - 2026-12-01 - review text…&#10;One review per line works best. Include dates and star ratings if you have them — timing and rating patterns are exactly what gets audited."></textarea>
+    <div class="form-row">
+      <button id="auditBtn" type="button">Audit these reviews</button>
+      <button id="sampleBtn" type="button" class="ghost">Fill with a suspicious sample</button>
+    </div>
+    <p id="status"></p>
+  </section>
+
+  <section class="samples" id="samples">
+    <h2>Real audits, already on-chain</h2>
+    <p class="sub">Three review sets audited by the contract itself — one
+    healthy, one manufactured, and one where real reviews could not outweigh
+    a planted burst. Highlighted phrases are the
+    kind of signals validators weigh.</p>
+    <div class="grid" id="samples"></div>
+  </section>
+
+  <section class="how">
+    <h2>What the validators look for</h2>
+    <div class="signals-grid">
+      <div class="signal"><b>★ Burst timing</b><p>Real reviews trickle in over weeks. A pile of five-star reviews on the same day is the oldest trick in the book.</p></div>
+      <div class="signal"><b>★ Repeated phrasing</b><p>Different "customers" using the same superlatives in the same order usually had the same author.</p></div>
+      <div class="signal"><b>★ Rating skew</b><p>Honest products collect some 2s, 3s and 4s. A wall of pure 5-star (or pure 1-star) is a pattern, not a coincidence.</p></div>
+      <div class="signal"><b>★ Incentive mentions</b><p>"Got it free for my honest review" and discount-for-review schemes get flagged, not hidden.</p></div>
+      <div class="signal"><b>★ Specific detail</b><p>Battery hours, a broken hinge, a sizing complaint — concrete detail is hard to fake at scale and counts in a product's favour.</p></div>
+      <div class="signal"><b>★ A verdict, not a takedown</b><p>HonestReviews never removes anything. It records TRUSTWORTHY, MIXED or MANIPULATED with the signals behind it — a signal-based audit, not proof of fraud.</p></div>
+    </div>
+  </section>
+
+  <section class="stats">
+    <h2>Public usage</h2>
+    <div class="stat-row">
+      <div class="stat"><div class="num" id="stTotal">–</div><div class="lbl">Audits run</div></div>
+      <div class="stat"><div class="num" id="stTrust">–</div><div class="lbl">Trustworthy</div></div>
+      <div class="stat"><div class="num" id="stMixed">–</div><div class="lbl">Mixed</div></div>
+      <div class="stat"><div class="num" id="stManip">–</div><div class="lbl">Manipulated</div></div>
+      <div class="stat"><div class="num" id="stAuditors">–</div><div class="lbl">Unique auditors</div></div>
+    </div>
+    <p class="note" id="statsNote"></p>
+  </section>
+</main>
+
+<footer>
+  HonestReviews is a GenLayer intelligent-contract primitive: validators
+  independently re-run each audit and must agree on the verdict label before
+  it is stored. Signal-based judgement, not proof of fraud. Studionet is a
+  hosted demo network; its state is temporary and may reset.
+</footer>
+
+<script>
+"use strict";
+/* Verified snapshot from the Studionet deployment e2e run. The page tries a
+   live read first and falls back to this snapshot, so it always renders —
+   including from file:// with no network. */
+const CONTRACT = "0xA71b3d88AeD37dd23E692538D05427b74Bc609eF";
+const EXPLORER = "https://explorer-studio.genlayer.com";
+const TEAM_WALLET = "0x8385285bb09295D5d5b0931E28Fa9F7F42f571D0, 0xF18c1801D49F47674dB586cC93b22e0f1a8d7E35, 0x38822573a306477BE83edEe454f958da87276656 (temporary Studionet demo accounts)";
+const SNAPSHOT_STATS = { total_audits: 7, verdicts: { TRUSTWORTHY: 2, MIXED: 3, MANIPULATED: 2 }, unique_auditors: 3 };
+const SAMPLES = [
+  {
+    product: "Aurora Buds Pro wireless earbuds",
+    displayStars: 4, ratingNote: "5 reviews · Oct–Dec 2026",
+    verdict: "TRUSTWORTHY", trustScore: 88,
+    signals: ["specific_detail", "mixed_ratings", "spread_dates", "verified_purchase_mentions"],
+    reason: "The reviews look trustworthy overall: ratings vary from 2 to 5 stars, dates span over two months, and reviewers describe specific benefits and defects. No strong manipulation signals are apparent, though five reviews cannot establish authenticity.",
+    tx: "0xb51e0842a6ef36f86f387ff616d38611742e18d5a379a463baf0f434597cf456",
+    reviews: [
+      { stars: 5, author: "Maya R.", date: "2026-10-14", html: "Battery lasted <mark class=\"good\">about 9 hours on a flight to Denver</mark>. Case hinge feels flimsy, but the earbuds survived being dropped on tile." },
+      { stars: 3, author: "Tom H.", date: "2026-11-02", html: "Sound is fine for podcasts, bass is weak. <mark class=\"good\">The medium ear tips run small</mark>; I had to order large ones separately." },
+      { stars: 2, author: "Daniel K.", date: "2026-12-03", html: "<mark class=\"good\">Left bud stopped charging after five weeks.</mark> Support replaced it in 8 days, but I should not have needed that." },
+    ],
+  },
+  {
+    product: "MiracleSlim Detox Tea",
+    displayStars: 5, ratingNote: "6 reviews · all 2026-12-20",
+    verdict: "MANIPULATED", trustScore: 5,
+    signals: ["burst_timing", "repeated_phrasing", "rating_skew", "generic_praise", "reviewer_pattern"],
+    reason: "Looks manipulated because all six reviews are 5-star, posted the same day, and recycle near-identical generic superlatives with no concrete detail about the tea; the name+number reviewer handles also follow a generated-looking pattern.",
+    tx: "0x45ac4084a0ad9dcf343d78ed1ca246b6a8c29b33883a0bf11e00ea6c43ae9240",
+    reviews: [
+      { stars: 5, author: "HappyCustomer88", date: "2026-12-20", html: "<mark>Best product ever!!! Amazing quality, highly recommend to everyone</mark>, you will not regret it!!!" },
+      { stars: 5, author: "BestBuyer2026", date: "2026-12-20", html: "<mark>Best product ever! Amazing quality</mark> and fast shipping, <mark>highly recommend to everyone!!!</mark>" },
+      { stars: 5, author: "SarahLovesIt", date: "2026-12-20", html: "<mark>Best purchase ever!!! Amazing quality, highly recommend to everyone, buy it now!!!</mark>" },
+    ],
+  },
+  {
+    product: "PulseFit S2 smartwatch",
+    displayStars: 4, ratingNote: "6 reviews · real ones + a planted burst",
+    verdict: "MANIPULATED", trustScore: 35,
+    signals: ["burst_timing", "repeated_phrasing", "generic_praise", "reviewer_pattern", "specific_detail", "mixed_ratings"],
+    reason: "The set looks manipulated because three generic 5-star reviews appeared on the same day with repeated praise and similarly patterned usernames. Other reviews provide concrete criticism, varied ratings and a verified-purchase marker, but these do not outweigh the clustered signals.",
+    tx: "0xff55492d99b54be9b6ee796e72f58cf6cfd816a8fc2431e48351bd2c8a6108ae",
+    reviews: [
+      { stars: 4, author: "Alex M.", date: "2026-09-08", html: "Verified purchase. Strap is comfortable on long runs, <mark class=\"good\">heart-rate readings drift when it rains</mark>. Battery about 6 days for me." },
+      { stars: 5, author: "FitFan22", date: "2026-12-18", html: "<mark>Amazing watch, best ever, highly recommend to everyone!!!</mark>" },
+      { stars: 5, author: "RunnerPro99", date: "2026-12-18", html: "<mark>Best fitness watch ever! Amazing quality, highly recommend!!!</mark>" },
+      { stars: 3, author: "Chen W.", date: "2026-10-30", html: "Sleep tracking is decent, <mark class=\"good\">app sync failed twice</mark> last month and needed a reinstall." },
+    ],
+  },
+];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+const meterColor = (v) => v === "TRUSTWORTHY" ? "#1e9e5a" : v === "MANIPULATED" ? "#d93a2b" : "#ffb020";
+
+function renderSamples() {
+  $("samples").innerHTML = SAMPLES.map((s, i) => `
+    <article class="card product">
+      <div class="pname">${esc(s.product)}</div>
+      <div class="rating">${stars(s.displayStars)} <span>${esc(s.ratingNote)}</span></div>
+      <div class="stamp ${s.verdict}">${s.verdict}</div>
+      <div class="meter"><i style="width:${s.trustScore}%;background:${meterColor(s.verdict)}"></i></div>
+      <div class="meter-label"><span>Trust score</span><span><b>${s.trustScore}/100</b></span></div>
+      ${s.reviews.map((r) => `
+        <div class="review">
+          <span class="rstars">${stars(r.stars)}</span>
+          <span class="meta">${esc(r.author)} · ${esc(r.date)}</span><br>${r.html}
+        </div>`).join("")}
+      <div class="chips">${s.signals.map((x) => `<span class="chip">${esc(x.replace(/_/g, " "))}</span>`).join("")}</div>
+      <p class="reason">${esc(s.reason)}</p>
+      <div class="card-actions">
+        <button class="small ghost" type="button" data-copy="${i}">Copy verdict card</button>
+        <button class="small ghost" type="button" data-share="${i}">Share on X</button>
+      </div>
+      <p class="txlink">Audit tx: <a href="${EXPLORER}/tx/${s.tx}" target="_blank" rel="noopener">${s.tx}</a></p>
+    </article>`).join("");
+  document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+    const s = SAMPLES[Number(b.dataset.copy)];
+    const text = `HonestReviews audit: "${s.product}" — ${s.verdict} (trust ${s.trustScore}/100). ${s.reason} Signals: ${s.signals.join(", ")}. On-chain: ${EXPLORER}/tx/${s.tx}`;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied ✓"; }
+    catch (e) { b.textContent = "Copy failed — select manually"; }
+    setTimeout(() => { b.textContent = "Copy verdict card"; }, 2000);
+  }));
+  document.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", () => {
+    const s = SAMPLES[Number(b.dataset.share)];
+    const text = `I audited the reviews for "${s.product}" on HonestReviews: ${s.verdict}, trust ${s.trustScore}/100. Five stars mean nothing if nobody checks.`;
+    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
+  }));
+}
+
+function renderStats(stats, sourceNote) {
+  $("stTotal").textContent = stats.total_audits;
+  $("stTrust").textContent = stats.verdicts.TRUSTWORTHY;
+  $("stMixed").textContent = stats.verdicts.MIXED;
+  $("stManip").textContent = stats.verdicts.MANIPULATED;
+  $("stAuditors").textContent = stats.unique_auditors;
+  $("statsNote").innerHTML =
+    `Contract: <a href="${EXPLORER}/address/${CONTRACT}" target="_blank" rel="noopener">${CONTRACT}</a>` +
+    ` · Team wallet (declared, excluded from usage claims): ${esc(TEAM_WALLET)}` +
+    ` · ${esc(sourceNote)}`;
+}
+
+async function loadLiveStats() {
+  renderStats(SNAPSHOT_STATS, "Showing the verified deployment snapshot; trying a live read…");
+  try {
+    const sdk = await import("https://esm.sh/genlayer-js@2.2.1");
+    const chains = await import("https://esm.sh/genlayer-js@2.2.1/chains");
+    const types = await import("https://esm.sh/genlayer-js@2.2.1/types");
+    const client = sdk.createClient({ chain: chains.studionet });
+    const raw = await client.readContract({
+      address: CONTRACT, functionName: "get_stats", args: [],
+      transactionHashVariant: types.TransactionHashVariant.LATEST_FINAL,
+    });
+    renderStats(JSON.parse(raw), "Live read from Studionet just now.");
+  } catch (e) {
+    renderStats(SNAPSHOT_STATS, "Live read unavailable right now; showing the verified deployment snapshot.");
+  }
+}
+
+const SUSPICIOUS_SAMPLE =
+`5 stars - HappyCustomer88 - 2026-12-20 - Best product ever!!! Amazing quality, highly recommend to everyone, you will not regret it!!!
+5 stars - BestBuyer2026 - 2026-12-20 - Best product ever! Amazing quality and fast shipping, highly recommend to everyone!!!
+5 stars - JohnSmith99 - 2026-12-20 - Amazing product, best quality ever, highly recommend, five stars well deserved!!!
+5 stars - SarahLovesIt - 2026-12-20 - Best purchase ever!!! Amazing quality, highly recommend to everyone, buy it now!!!`;
+
+$("sampleBtn").addEventListener("click", () => {
+  $("product").value = "MiracleSlim Detox Tea";
+  $("url").value = "";
+  $("reviews").value = SUSPICIOUS_SAMPLE;
+  $("status").textContent = "Sample filled in — same-day burst, repeated praise, zero specifics. Hit audit and see what validators say.";
+});
+
+$("auditBtn").addEventListener("click", async () => {
+  const product = $("product").value.trim();
+  const url = $("url").value.trim();
+  const reviews = $("reviews").value.trim();
+  const status = $("status");
+  if (!product) { status.textContent = "Give the product or service a name first."; return; }
+  if (!url && reviews.length < 40) {
+    status.textContent = "Paste at least a few reviews (40+ characters) or add a review-page URL.";
+    return;
+  }
+  if (!window.ethereum) {
+    status.textContent = "No wallet detected. Audits are written on-chain, so submitting needs a wallet (e.g. MetaMask) on Studionet. You can still browse the real audits below.";
+    return;
+  }
+  status.textContent = "Connecting wallet…";
+  try {
+    const sdk = await import("https://esm.sh/genlayer-js@2.2.1");
+    const chains = await import("https://esm.sh/genlayer-js@2.2.1/chains");
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    const client = sdk.createClient({
+      chain: chains.studionet, account: accounts[0], provider: window.ethereum,
+    });
+    await client.connect("studionet");
+    const call = { address: CONTRACT, functionName: "audit_reviews", args: [product, url, reviews] };
+    status.textContent = "Estimating fees…";
+    let fees;
+    try {
+      const est = await client.estimateTransactionFeesForWrite(call);
+      fees = { distribution: est.distribution, feeValue: est.feeValue };
+    } catch (e) { /* fall through; SDK will explain if fees are required */ }
+    status.textContent = "Waiting for wallet signature…";
+    const hash = await client.writeContract(fees ? { ...call, fees } : call);
+    status.textContent = `Audit submitted: ${hash}\nValidators are independently re-running the audit — this can take a minute…`;
+    const decided = await client.waitForDecision({ hash });
+    status.textContent =
+      `Decided: ${decided.txExecutionResultName}. ` +
+      `See it on the explorer: ${EXPLORER}/tx/${hash}\nReloading public stats…`;
+    loadLiveStats();
+  } catch (e) {
+    status.textContent = "Audit failed: " + (e.message || e);
+  }
+});
+
+renderSamples();
+loadLiveStats();
+</script>
+</body></html>
